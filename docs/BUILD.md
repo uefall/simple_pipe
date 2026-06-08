@@ -9,9 +9,9 @@
 | Git | 任意较新 | `apt: git` | Xcode CLT / brew | 配置 FetchContent |
 | nlohmann/json | 3.11.x | — | — | **自动** FetchContent |
 | GoogleTest | 1.14.x | — | — | **自动** FetchContent（`BUILD_TESTS=ON`） |
-| OpenCV | ≥ 4.x（可选） | `libopencv-dev` | `brew install opencv` | 系统包；关闭后无 `image_src`/`video_src` |
+| OpenCV | ≥ 4.x（可选） | `libopencv-dev` | `brew install opencv` | 系统包；关闭后 `resize` 不处理像素 |
 
-**不包含**：PMSdk、厂商 NPU 运行时、Python 运行时（C++ 主路径）。
+**不包含**：商业视觉 SDK、厂商 NPU 运行时。
 
 ## 平台支持矩阵
 
@@ -19,8 +19,8 @@
 |------|------------------------|----------------------------------|
 | 核心库 `simple_pipe` | ✅ | ✅ |
 | GTest | ✅ | ✅ |
-| `app_src` + mock 节点 | ✅ | ✅ |
-| `image_src` / `video_src` | ✅（需 OpenCV） | ✅（需 `brew install opencv`） |
+| HALCON 风格算子 + Stub 目录 | ✅ | ✅ |
+| `resize` 像素处理 | ✅（需 OpenCV） | ✅（需 `brew install opencv`） |
 | 示例程序 | ✅ | ✅ |
 
 ## 推荐：统一构建脚本

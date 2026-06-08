@@ -1,10 +1,9 @@
 {
   "pipeline_params": {
-    "app_src_in_queue_limit": 8,
-    "app_des_in_queue_limit": 8
+    "queue_limit": 8
   },
   "node_params": {
-    "resize": { "width": 1280, "height": 720 },
-    "rules": { "min_score": 0.8 }
+    "resize": { "width": 640, "height": 480 },
+    "evaluate_rules": { "min_score": 0.5 }
   }
 }

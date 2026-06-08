@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    { "id": "grab", "type": "grab_image" },
+    { "id": "resize", "type": "resize", "init_params": { "width": 640, "height": 480 } },
+    { "id": "detect", "type": "detect_objects" },
+    { "id": "motion", "type": "merge_channels" },
+    { "id": "merge", "type": "merge_channels" },
+    { "id": "track", "type": "track_objects" },
+    { "id": "rules", "type": "evaluate_rules" },
+    { "id": "out", "type": "collect_result" }
+  ],
+  "edges": [
+    { "to": "resize", "from": ["grab"] },
+    { "to": "detect", "from": ["resize"] },
+    { "to": "motion", "from": ["resize"] },
+    { "to": "merge", "from": ["detect", "motion"] },
+    { "to": "track", "from": ["merge"] },
+    { "to": "rules", "from": ["track"] },
+    { "to": "out", "from": ["rules"] }
+  ]
+}

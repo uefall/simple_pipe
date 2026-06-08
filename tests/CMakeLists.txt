@@ -6,7 +6,7 @@ add_executable(simple_pipe_tests
     test_pipeline.cpp
     test_runtime_configure.cpp
     test_graphs.cpp
-    test_image_source.cpp
+    test_stub_operators.cpp
 )
 
 target_link_libraries(simple_pipe_tests

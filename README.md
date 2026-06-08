@@ -1,101 +1,62 @@
 # simple_pipe
 
-**CSPF（Configurable Stream Processing Framework）** — 独立的 C++17 流处理框架：声明式 DAG、异步算子、`FrameMeta` 帧载体、Build / Runtime 双平面配置。
-
-> **说明**：本仓库是通用框架实现，**不包含** PM-Pipeline / PMSdk / Sophon 等商业或旧架构中的第三方 SDK。概念上借鉴了「声明式图 + 节点数据流」思想，但依赖与代码均为 standalone。
-
-## 贡献
-
-**禁止直接向 `main` 推送。** 请从 `main` 拉取 `cursor/` 前缀分支，通过 Pull Request 合并。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+参照 **MVTec HALCON** 设计模式的 C++17 视觉流水线框架：Iconic/Control 数据分离、扁平算子、Stage + MessageQueue 异步 DAG。
 
 ## 依赖
 
-| 依赖 | 用途 | 获取方式 |
-|------|------|----------|
-| C++17 | 语言 | 系统工具链 |
-| [nlohmann/json](https://github.com/nlohmann/json) | Graph / Runtime JSON | CMake FetchContent |
-| [GoogleTest](https://github.com/google/googletest) | 单元测试 | CMake FetchContent（可选） |
-| [OpenCV](https://opencv.org/) | `image_src` / `video_src` Reader | 系统包 `libopencv-dev`（可选，`SIMPLE_PIPE_WITH_OPENCV=ON`） |
+| 依赖 | 用途 |
+|------|------|
+| C++17 | 语言 |
+| [nlohmann/json](https://github.com/nlohmann/json) | Graph / Runtime JSON |
+| [GoogleTest](https://github.com/google/googletest) | 单元测试（可选） |
+| [OpenCV](https://opencv.org/) | `resize` 图像处理（可选，`SIMPLE_PIPE_WITH_OPENCV=ON`） |
 
-## 构建（Ubuntu / macOS）
-
-推荐使用跨平台脚本（详见 [docs/BUILD.md](docs/BUILD.md)）：
+## 构建
 
 ```bash
 chmod +x scripts/build.sh
-
-# Ubuntu
 ./scripts/build.sh --install-deps --test
-
-# macOS (Homebrew)
-./scripts/build.sh --platform macos --install-deps --test
-
-# 无 OpenCV 最小构建
-./scripts/build.sh --with-opencv off --test
 ```
 
-手动 CMake 示例：
+## 快速上手（Sample）
 
-```bash
-# Ubuntu
-cmake -S . -B build -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j && ctest --test-dir build
+`run_demo_cpp` 演示完整 Host 集成路径：
 
-# macOS
-cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++ \
-  -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
-  -DOpenCV_DIR="$(brew --prefix opencv)/lib/cmake/opencv4"
-cmake --build build -j && ctest --test-dir build
-```
-
-## Ingress 节点（帧入口，三选一）
-
-| type | 模式 | 说明 |
-|------|------|------|
-| `app_src` | Push | Host 调用 `PushFrame()` |
-| `image_src` | Pull | OpenCV 读图片/目录，内部线程 `Inject` |
-| `video_src` | Pull | OpenCV `VideoCapture` 读文件/设备 |
-
-## 日志
-
-```cpp
-#include "simple_pipe/log/logger.hpp"
-
-simple_pipe::log::Logger::Instance().SetLevel(simple_pipe::log::Level::kDebug);
-simple_pipe::log::Info("MyNode", "started");
-```
-
-## 运行示例
+1. **构建** — `BuildFromJson("vision_pipeline.json")` + `Configure`
+2. **注册回调** — `SetResultHandler` 收取 `PipelineResult`
+3. **执行** — `Start()` → `PushImage()` × N → `Stop()`
 
 ```bash
 ./build/samples/run_demo_cpp
-./build/samples/run_five_node_100_cpp
 ```
 
 ## 示例 Graph
 
 | 文件 | 拓扑 |
 |------|------|
-| `linear.json` | app_src → resize → app_des |
-| `five_node.json` | app_src → resize → detector → rules → app_des |
-| `safety_fanin.json` | 检测 ∥ 运动 → tracker → rules → sink |
-| `image_src_linear.json` | image_src → resize → app_des（需 OpenCV） |
+| `vision_pipeline.json` | grab → resize → detect(stub) → rules(stub) → collect_result |
+| `vision_fanin.json` | 双路 fan-in → merge(stub) → track(stub) → rules → collect_result |
+
+## 预设算子（Registry）
+
+| 类型 | 状态 |
+|------|------|
+| `grab_image`, `resize`, `collect_result` | 已实现 |
+| `read_image`, `detect_objects`, `evaluate_rules`, … | Stub（占位透传） |
+
+扩展算子：实现 `IOperator`，在 `RegisterPresetOperators` 或自定义 Registry 中注册。
 
 ## 目录结构
 
 ```text
-include/simple_pipe/     # 头文件（log / media / operators / pipeline）
-src/
+include/simple_pipe/
+  data/          IconicObject, OperatorIO, ControlTuple
+  operators/     IOperator, Registry, preset/, stub
+  runtime/       Stage, MessageQueue, StageGraph
+  pipeline/      Pipeline facade
 configs/demo/graph/
-tests/
-samples/
+samples/run_demo.cpp
 docs/ARCHITECTURE.md
 ```
 
-## 扩展算子
-
-1. 继承 `Operator`（或 `PullSource` / `SourceOperator`）
-2. 在 `src/operators/node_registry.cpp` 注册 `type`
-3. 在 `configs/.../graph/*.json` 引用
-
-Python 目录 `simple_pipe/*.py` 为早期参考实现，**主构建以 C++ 为准**。
+详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
