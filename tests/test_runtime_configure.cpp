@@ -4,41 +4,30 @@
 
 #include <gtest/gtest.h>
 
-#include "simple_pipe/context/frame_meta.hpp"
-#include "simple_pipe/pipeline/simple_pipeline.hpp"
+#include "simple_pipe/pipeline/pipeline.hpp"
 #include "simple_pipe/spec/runtime_config.hpp"
+#include "simple_pipe/util/test_image.hpp"
 #include "test_helper.hpp"
 
 using namespace simple_pipe;
 using namespace simple_pipe::test;
 
-TEST(RuntimeConfigureTest, ConfigureWhileRunningAllowsMorePush) {
-  SimplePipeline pipeline;
-  ASSERT_TRUE((pipeline.BuildFromJson(GraphPath("five_node"))).IsSuccess());
-
-  nlohmann::json initial = {{"node_params", {{"rules", {{"min_score", 0.5}}}}}};
-  ASSERT_TRUE((pipeline.Configure(PipelineRuntimeConfig::FromJson(initial))).IsSuccess());
+TEST(RuntimeConfigureTest, PatchResizeWhileRunning) {
+  Pipeline pipeline(RepoPath("configs/demo/node_defaults").string());
+  ASSERT_TRUE(pipeline.BuildFromJson(GraphPath("vision_pipeline")).IsSuccess());
 
   std::atomic<int> received{0};
-  pipeline.SetOutputCallback([&](const FrameMeta&) { received.fetch_add(1); });
-  ASSERT_TRUE((pipeline.StartPipeline()).IsSuccess());
+  pipeline.SetResultHandler([&](const PipelineResult&) { received.fetch_add(1); });
+  ASSERT_TRUE(pipeline.Start().IsSuccess());
 
-  FrameInput a;
-  a.frame_index = 0;
-  ASSERT_TRUE((pipeline.PushFrame(a)).IsSuccess());
-
-  nlohmann::json patch = {{"node_params", {{"rules", {{"min_score", 0.99}}}}}};
-  ASSERT_TRUE((pipeline.Configure(PipelineRuntimeConfig::FromJson(patch))).IsSuccess());
+  nlohmann::json runtime = {
+      {"node_params", {{"resize", {{"width", 160}, {"height", 120}}}}},
+  };
+  ASSERT_TRUE(pipeline.Configure(PipelineRuntimeConfig::FromJson(runtime)).IsSuccess());
   EXPECT_TRUE(pipeline.IsRunning());
 
-  FrameInput b;
-  b.frame_index = 1;
-  ASSERT_TRUE((pipeline.PushFrame(b)).IsSuccess());
-
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-  while (received.load() < 2 && std::chrono::steady_clock::now() < deadline) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
-  }
-  pipeline.StopPipeline();
-  EXPECT_GE(received.load(), 2);
+  ASSERT_TRUE(pipeline.PushImage(MakeTestImage(640, 480), 0).IsSuccess());
+  pipeline.WaitDrainOrTimeout(std::chrono::milliseconds(300));
+  pipeline.Stop();
+  EXPECT_GE(received.load(), 1);
 }

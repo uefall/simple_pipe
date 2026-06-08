@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    { "id": "grab", "type": "grab_image" },
+    { "id": "resize", "type": "resize", "init_params": { "width": 640, "height": 480 } },
+    { "id": "detect", "type": "detect_objects", "init_params": { "model": "placeholder" } },
+    { "id": "rules", "type": "evaluate_rules", "init_params": { "min_score": 0.5 } },
+    { "id": "out", "type": "collect_result" }
+  ],
+  "edges": [
+    { "to": "resize", "from": ["grab"] },
+    { "to": "detect", "from": ["resize"] },
+    { "to": "rules", "from": ["detect"] },
+    { "to": "out", "from": ["rules"] }
+  ]
+}

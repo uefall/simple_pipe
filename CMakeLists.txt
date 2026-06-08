@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(simple_pipe VERSION 0.2.0 LANGUAGES CXX)
+project(simple_pipe VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ if(SIMPLE_PIPE_BUILD_TESTS)
 endif()
 
 if(SIMPLE_PIPE_WITH_OPENCV)
-  find_package(OpenCV REQUIRED COMPONENTS core imgcodecs videoio)
+  find_package(OpenCV REQUIRED COMPONENTS core imgproc)
   message(STATUS "OpenCV version: ${OpenCV_VERSION}")
   message(STATUS "OpenCV include: ${OpenCV_INCLUDE_DIRS}")
 endif()

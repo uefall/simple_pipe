@@ -1,61 +1,52 @@
-# CSPF 架构说明（simple_pipe）
+# simple_pipe 架构说明（HALCON 风格）
 
-`simple_pipe` 是 **standalone** 的可配置流处理框架（C++17），不绑定任何厂商 SDK。
+`simple_pipe` 是独立的 C++17 视觉流水线框架，设计参照 **MVTec HALCON** 的核心范式，不绑定任何商业 SDK。
 
-## 与 PM-Pipeline 文档的关系
+## HALCON 对照
 
-早期讨论中的 **PM-Pipeline / PMSdk / 许可初始化** 等属于另一套产品化方案的描述，**未纳入本仓库**。此处仅保留概念对照（Facade、DAG、双平面配置），便于从设计文档迁移思路，**不是运行时依赖**。
+| HALCON 概念 | simple_pipe 实现 |
+|-------------|------------------|
+| Iconic 数据（Image/Region/XLD） | `IconicObject` + `IconicKind` |
+| Control 数据（HTuple） | `ControlTuple` |
+| 标准算子 IO 顺序 | `OperatorIO`: iconic_in → iconic_out → ctrl_in → ctrl_out |
+| 扁平算子库 | `IOperator` 接口 + `OperatorRegistry` |
+| 流水线 Stage + MessageQueue | `Stage` + `MessageQueue` + `StageGraph` |
+| 推模式采集 | `grab_image` + `Pipeline::PushImage()` |
+| 结果输出 | `collect_result` + `SetResultHandler()` |
 
-## 依赖边界
-
-| 包含 | 不包含 |
-|------|--------|
-| nlohmann/json（FetchContent） | PMSdk、商业许可网关 |
-| GTest（测试） | Sophon / 厂商 NPU 运行时 |
-| OpenCV（可选，`image_src`/`video_src`） | 业务算法 SO、预编译 pmind 等 |
-
-## 核心范式
-
-- **Pipeline-and-Filter**：节点链式处理 `FrameMeta`
-- **DAG**：`PipelineGraphSpec.edges`
-- **Observer**：`meta_flow` 推送
-- **Facade**：`SimplePipeline`
-
-## Ingress（帧入口）
+## 数据流
 
 ```text
-Push:  Host → PushFrame → app_src → …
-Pull:  image_src / video_src 内部 Reader 线程 → Inject → …
+Host PushImage
+  → grab_image (Stage)
+  → MessageQueue
+  → resize / detect_objects(stub) / …
+  → collect_result
+  → ResultHandler(PipelineResult)
 ```
 
-拓扑规则：**恰好一个** `app_src` | `image_src` | `video_src`。
+## 预设算子
 
-## 媒体层（OpenCV 第一版）
-
-```text
-IMediaReader
-  ├── OpenCvImageReader   (path / paths / 目录)
-  └── OpenCvVideoReader   (uri / device, target_fps)
-
-PullSource → ImageSource / VideoSource
-FrameMeta.buffer → shared_ptr<FrameBuffer>（cv::Mat）
-```
-
-## 日志模块
-
-`simple_pipe::log::Logger`：线程安全、分级（Debug/Info/Warn/Error）、输出到 stdout/stderr。
+Registry 中注册完整视觉算子目录；除 `grab_image`、`resize`、`collect_result` 外均为 **Stub**（透传 iconic，ctrl_out 写占位值）。
 
 ## 会话状态机
 
 ```text
-Unbuilt → Build → Configure → StartPipeline → Running → StopPipeline
+Unbuilt → Build → Configure → Start → Running → Stop
 ```
-
-Pull 模式下 **禁止** `PushFrame`（由 builder 标记 `pull_driven`）。
 
 ## 配置双平面
 
 | 平面 | 内容 |
 |------|------|
-| Build | graph JSON + node_defaults + init_params |
-| Runtime | pipeline_params + node_params（可运行中 patch） |
+| Build | graph JSON + `node_defaults/*.json` + `init_params` |
+| Runtime | `pipeline_params` + `node_params`（可运行中 patch） |
+
+## 构建与运行
+
+```bash
+./scripts/build.sh --install-deps --test
+./build/samples/run_demo_cpp
+```
+
+Sample 演示三步：**BuildFromJson → SetResultHandler + Start + PushImage → 回调获取 PipelineResult**。

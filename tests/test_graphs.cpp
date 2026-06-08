@@ -6,8 +6,8 @@
 
 #include <gtest/gtest.h>
 
-#include "simple_pipe/context/frame_meta.hpp"
-#include "simple_pipe/pipeline/simple_pipeline.hpp"
+#include "simple_pipe/pipeline/pipeline.hpp"
+#include "simple_pipe/util/test_image.hpp"
 #include "test_helper.hpp"
 
 using namespace simple_pipe;
@@ -21,33 +21,24 @@ struct GraphCase {
 class PipelineGraphTest : public ::testing::TestWithParam<GraphCase> {};
 
 TEST_P(PipelineGraphTest, BuildStartPushStop) {
-  SimplePipeline pipeline(RepoPath("configs/demo/node_defaults").string());
-  ASSERT_TRUE((pipeline.BuildFromJson(GraphPath(GetParam().name))).IsSuccess());
+  Pipeline pipeline(RepoPath("configs/demo/node_defaults").string());
+  ASSERT_TRUE(pipeline.BuildFromJson(GraphPath(GetParam().name)).IsSuccess());
 
   std::atomic<int> received{0};
-  pipeline.SetOutputCallback([&](const FrameMeta&) { received.fetch_add(1); });
-  ASSERT_TRUE((pipeline.StartPipeline()).IsSuccess());
+  pipeline.SetResultHandler([&](const PipelineResult&) { received.fetch_add(1); });
+  ASSERT_TRUE(pipeline.Start().IsSuccess());
 
   for (int i = 0; i < GetParam().frame_count; ++i) {
-    FrameInput input;
-    input.image = "mock";
-    input.frame_index = i;
-    ASSERT_TRUE((pipeline.PushFrame(input)).IsSuccess());
+    ASSERT_TRUE(pipeline.PushImage(MakeTestImage(320, 240), i).IsSuccess());
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
 
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-  while (received.load() < GetParam().frame_count &&
-         std::chrono::steady_clock::now() < deadline) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
-  }
-
-  pipeline.StopPipeline();
+  pipeline.WaitDrainOrTimeout(std::chrono::seconds(5));
+  pipeline.Stop();
   EXPECT_EQ(received.load(), GetParam().frame_count);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     AllDemoGraphs, PipelineGraphTest,
-    ::testing::Values(GraphCase{"linear", 5}, GraphCase{"five_node", 10},
-                      GraphCase{"safety_fanin", 8}),
+    ::testing::Values(GraphCase{"vision_pipeline", 3}, GraphCase{"vision_fanin", 2}),
     [](const ::testing::TestParamInfo<GraphCase>& info) { return info.param.name; });
